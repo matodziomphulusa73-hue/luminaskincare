@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LUMINA | The Science of Radiance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Babel Standalone to transpile JSX in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Playfair Display"', 'serif'],
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              bg: '#F9F7F2',
+              text: '#333333',
+              accent: '#B2AC88', // Soft Sage Green
+              muted: '#E5E1D8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+<script type="importmap">
+{
+  "imports": {
+    "react-dom/client": "https://esm.sh/react-dom@19.2.4/client",
+    "react-dom": "https://esm.sh/react-dom@19.2.4",
+    "react": "https://esm.sh/react@19.2.4",
+    "react/jsx-runtime": "https://esm.sh/react@19.2.4/jsx-runtime",
+    "@google/genai": "https://esm.sh/@google/genai@1.40.0",
+    "lucide-react": "https://esm.sh/lucide-react@0.563.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.4/",
+    "react/": "https://esm.sh/react@^19.2.4/"
+  }
+}
+</script>
+<style>
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+  @keyframes marquee-reverse { 0% { transform: translateX(-50%); } 100% { transform: translateX(0); } }
+  @keyframes slideInHero { 0% { transform: translateX(10%); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+  
+  .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+  .animate-fade-in-up { opacity: 0; animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  .animate-marquee { animation: marquee 60s linear infinite; }
+  .animate-marquee-reverse { animation: marquee-reverse 60s linear infinite; }
+  .animate-slide-in-hero { animation: slideInHero 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  
+  .delay-200 { animation-delay: 200ms; }
+  .delay-400 { animation-delay: 400ms; }
+  
+  .min-w-max { min-width: max-content; }
+  .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+  .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+  .custom-scrollbar::-webkit-scrollbar-thumb { background: #B2AC88; border-radius: 10px; }
+
+  /* Custom selection color */
+  ::selection { background-color: rgba(178, 172, 136, 0.3); }
+</style>
+</head>
+<body class="bg-brand-bg text-brand-text antialiased scroll-smooth">
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useMemo, useRef } from 'react';
+    import ReactDOM from 'react-dom/client';
+    import { GoogleGenAI } from "@google/genai";
+    import { 
+      Search, Menu, X, Instagram, Facebook, Twitter, 
+      ArrowRight, Droplets, Sparkles, CheckCircle2, 
+      ShoppingBag, Info, Eye, Zap, ChevronLeft, 
+      Quote, Star, Trash2, CreditCard, Landmark, Wallet
+    } from 'lucide-react';
+
+    // --- Data Constants ---
+    const PRODUCTS = [
+      {
+        id: 'vit-c',
+        name: 'Vitamin C Serum',
+        type: 'C-Glow Vitality',
+        category: 'Serums',
+        benefit: 'A potent 15% Vitamin C serum that brightens dark spots and defends against environmental stressors for a radiant complexion.',
+        ingredients: ['L-Ascorbic Acid', 'Ferulic Acid', 'Vitamin E'],
+        unsplashUrl: 'https://i5.walmartimages.com/seo/Vitamin-C-Face-20-Aging-Facial-Super-Vit-C-with-Vitamin-E-Radiance-Enhancing-Firming-Revitalizing-Serum-for-Dark-Skin-Gifts-1-Fl-Oz-30ml_3d87b24d-7795-4cb9-857f-daeca71ecd3d.e09c78a8202e219bc6f19dd114436d74.jpeg',
+        price: '449.99'
+      },
+      {
+        id: 'hyaluronic',
+        name: 'Hyaluronic Acid',
+        type: 'Deep Hydration Boost',
+        category: 'Hydration',
+        benefit: 'A multi-molecular weight hyaluronic complex that penetrates deep into the dermis to plump and hydrate.',
+        ingredients: ['Niacidamide', 'Zinc PCA', 'Hyaluronic Acid'],
+        unsplashUrl: 'https://beautykitchen.net/wp-content/uploads/2021/01/Web-Hyaluronic-Acid-serum-1.jpg',
+        price: '399.50'
+      },
+      {
+        id: 'retinol',
+        name: 'Retinol Night Cream',
+        type: 'Overnight Repair',
+        category: 'Treatment',
+        benefit: 'A clinical-strength retinol treatment that resurfaces skin and reduces the appearance of fine lines while you sleep.',
+        ingredients: ['Retinol', 'Ceramides', 'Bakuchiol'],
+        unsplashUrl: 'https://www.baar.com/Merchant2/graphics/00000001/retinol-night-cream-96303-Label_Revision.jpg',
+        price: '549.00'
+      },
+      {
+        id: 'lactic-acid',
+        name: 'Lactic Acid 5%',
+        type: 'Resurface Polish',
+        category: 'Serums',
+        benefit: 'Gentle exfoliation for smoother, more even skin texture and tone. Perfect for sensitive skin.',
+        ingredients: ['Lactic Acid', 'Tasmanian Pepperberry'],
+        unsplashUrl: 'https://cdn.mos.cms.futurecdn.net/whowhatwear/posts/307554/best-lactic-acid-serums-307554-1685479783211-main.jpg?interlace=true&quality=70',
+        price: '425.00'
+      },
+      {
+        id: 'under-eye',
+        name: 'Under Eye Cream',
+        type: 'Revitalizing Wake-up',
+        category: 'Treatment',
+        benefit: 'Reduces puffiness and dark circles with a caffeine-infused botanical blend.',
+        ingredients: ['Caffeine', 'Peptides', 'Green Tea'],
+        unsplashUrl: 'https://heavenlyhome.in/wp-content/uploads/2023/09/Under-eye-cream-1-PhotoRoom-1-PhotoRoom-1-1-1.webp',
+        price: '349.99'
+      },
+      {
+        id: 'gel-cleanser',
+        name: 'Pimple Eraser Gel Cleanser',
+        type: 'Clear Skin Purifier',
+        category: 'Cleansers',
+        benefit: 'A deep-cleansing gel that targets blemishes and excess oil without stripping moisture.',
+        ingredients: ['Salicylic Acid', 'Zinc', 'Witch Hazel'],
+        unsplashUrl: 'https://myquickfx.com/wp-content/uploads/2024/06/PE-Gel-Cleanser-Upsize-Front-768x768.jpg',
+        price: '289.00'
+      },
+      {
+        id: 'facial-rub',
+        name: 'Smoothing Facial Rub',
+        type: 'Gentle Polish',
+        category: 'Exfoliants',
+        benefit: 'A fine-grain facial rub that manually exfoliates for instant smoothness and refined pores.',
+        ingredients: ['Bamboo Micro-particles', 'Aloe Vera', 'Vitamin B5'],
+        unsplashUrl: 'https://www.pharmhealth.com/wp-content/uploads/simple_skin_smoothing_facial_scrub_75ml.jpg',
+        price: '249.99'
+      },
+      {
+        id: 'toner',
+        name: 'Facial Toner',
+        type: 'pH Balancing Mist',
+        category: 'Toners',
+        benefit: 'Restores natural pH and prepares the surface for optimal serum absorption.',
+        ingredients: ['Rose Water', 'Glycerin', 'Probiotics'],
+        unsplashUrl: 'https://hyalogic.com/wp-content/uploads/2019/12/Facial-Toner-Front.png',
+        price: '299.00'
+      },
+      {
+        id: 'moisturiser',
+        name: 'Daily Facial Moisturiser',
+        type: 'Barrier Protection',
+        category: 'Hydration',
+        benefit: 'A lightweight cream that locks in moisture and strengthens the skin barrier.',
+        ingredients: ['Ceramides', 'Squalane', 'Oat Extract'],
+        unsplashUrl: 'https://www.byrdie.com/thmb/XTyMB49qBb656NtcNFRK9xKw4wU=/fit-in/1500x640/filters:no_upscale():max_bytes(150000):strip_icc()/11289613-1864444636907175-a79f70a13b104d2a84bc8e24f84b7a1e.jpg',
+        price: '475.00'
+      },
+      {
+        id: 'dark-spot-corrector',
+        name: 'Dark Spot Corrector',
+        type: 'Luminous Tone Repair',
+        category: 'Treatment',
+        benefit: 'Targets persistent dark spots and post-acne marks for a more uniform complexion.',
+        ingredients: ['Niacidamide', 'Tranexamic Acid', 'Licorice Root'],
+        unsplashUrl: 'https://m.media-amazon.com/images/I/71c-VWQPprL._AC_.jpg',
+        price: '499.00'
+      },
+      {
+        id: 'sun-protection',
+        name: 'Sun Protection Facial Cream SPF 50+',
+        type: 'Broad Spectrum Shield',
+        category: 'Treatment',
+        benefit: 'Ultra-high protection against UVA/UVB rays with a water-resistant, non-greasy finish.',
+        ingredients: ['Zinc Oxide', 'Vitamin E', 'Thermal Water'],
+        unsplashUrl: 'https://www.biobalance.com.tr/Uploads/Icerik_Kapak/24-spf-50plus-very-high-protection-water-resistant-sun-protection-cream09738052-c9c5-424f-9212-ae14e26c5da3.png',
+        price: '325.50'
+      },
+      {
+        id: 'face-mask',
+        name: 'Hyaluronic Acid Hydrating Face Mask',
+        type: 'Instant Plump Ritual',
+        category: 'Hydration',
+        benefit: 'A concentrated sheet mask that delivers intense hydration and an immediate plumping effect.',
+        ingredients: ['Hyaluronic Acid', 'Aloe Vera', 'Cucumber Extract'],
+        unsplashUrl: 'https://facefacts.me/cdn/shop/products/HyaluronicSheetMaskproductshot.jpg?v=1635163706',
+        price: '95.00'
+      }
+    ];
+
+    const RITUAL_PACKAGES = [
+      {
+        id: 'kit-1',
+        name: 'Soothing & Repairing Kit',
+        description: 'Plant extract formula designed to shrink pores and soothe sensitive skin.',
+        price: '1,850.00',
+        image: 'https://image.made-in-china.com/2f0j00USwlJCRyypbv/Tratamiento-Facial-Palnt-Extract-Soothing-Repairing-Shrinking-Pores-Facial-Skin-Care-Kit-Moisturizing-Brightening-Skincare-Set.jpg'
+      },
+      {
+        id: 'kit-2',
+        name: 'Phytocell Advanced Kit',
+        description: 'The ultimate cellular rejuvenation ritual for aged or damaged skin.',
+        price: '2,400.00',
+        image: 'https://www.cholley.com/wp-content/uploads/phytocell-kit.jpg'
+      },
+      {
+        id: 'kit-3',
+        name: 'Clinical Essentials Package',
+        description: 'A surgical-grade routine for post-procedure recovery and daily protection.',
+        price: '2,100.00',
+        image: 'https://shop.careplasticsurgery.com/cdn/shop/products/64_1_0b73e660-dbd9-44f8-add9-4aba3b0dcdd2_1200x.png?v=1680201132'
+      }
+    ];
+
+    const CATEGORIES = [
+      { id: 'Serums', name: 'Serums', image: 'https://img.freepik.com/premium-photo/serum-white-background-top-view-skin-care-product_144356-34860.jpg' },
+      { id: 'Hydration', name: 'Hydration', image: 'https://sepispa.com/wp-content/uploads/2018/12/Hydrating-Rejuvenating-Facial.jpg' },
+      { id: 'Treatment', name: 'Treatment', image: 'https://leonardmedispa.com/wp-content/uploads/2017/03/facial-86487979-1.jpg' }
+    ];
+
+    const TESTIMONIALS = [
+      {
+        id: 't1',
+        name: 'Eleanor V.',
+        text: 'The Vitamin C serum has completely transformed my morning routine. My skin has never looked more alive.',
+        avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=100'
+      },
+      {
+        id: 't2',
+        name: 'Nandipha M.',
+        text: 'The morning bundle is my holy grail. Starting with the cleanser and following through with the serum has given me results I never thought possible.',
+        avatar: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&q=80&w=100'
+      },
+      {
+        id: 't3',
+        name: 'Lerato N.',
+        text: "Lumina's complete ritual package simplified my life. No more guessing which products work together. My skin has never been more hydrated.",
+        avatar: 'https://images.unsplash.com/photo-1523824921871-d6f1a15151f1?auto=format&fit=crop&q=80&w=100'
+      },
+      {
+        id: 't4',
+        name: 'Marcus K.',
+        text: 'Finally, a luxury brand that delivers clinical results. The Hyaluronic acid is a total staple for my dry skin.',
+        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=100'
+      }
+    ];
+
+    const HERO_UNSPLASH = 'https://www.heidicallender.com/cdn/shop/files/2ndthumbnail.png?v=1709705055';
+    const TEXTURE_UNSPLASH = 'https://www.bellobello.my/wp-content/uploads/2022/08/boldlipessentials-2.jpg';
+    const BUNDLE_IMAGE = 'https://img.freepik.com/premium-photo/elegant-minimalist-cosmetic-skincare-product-packaging-mockups_1278346-20982.jpg';
+    const EXPERIENCE_CLEAN_FACE_IMAGE = 'https://img.freepik.com/premium-photo/portrait-beautiful-woman-with-clear-skin-washing-face-with-foam-cleanser_23-2149207854.jpg?w=2000';
+    const EXPERIENCE_WOMAN_IMAGE = 'https://thumbs.dreamstime.com/b/womans-skin-ocean-secrets-young-beautiful-woman-applying-serum-to-her-face-womans-skin-ocean-secrets-259324398.jpg';
+    const GALLERY_IMAGES = [
+      'https://thumbs.dreamstime.com/b/woman-face-apply-skincare-moisturizer-cosmetics-beauty-against-blue-studio-background-female-applying-product-lotion-269553510.jpg',
+      'https://thumbs.dreamstime.com/b/cream-skincare-woman-dermatology-product-beauty-glow-advertising-spa-face-wellness-against-studio-background-265665185.jpg',
+      'https://thumbs.dreamstime.com/b/portrait-skincare-woman-serum-bottle-eye-vitamin-c-cosmetic-beauty-face-product-show-portrait-skincare-330669577.jpg',
+      'https://static.vecteezy.com/system/resources/thumbnails/035/462/180/large/woman-showing-cosmetic-products-branding-mockup-daily-skincare-and-body-care-routine-natural-cosmetic-cream-serum-white-bottles-packaging-bio-organic-product-video.jpg'
+    ];
+
+    // --- Main App Component ---
+    const App = () => {
+      const [isMenuOpen, setIsMenuOpen] = useState(false);
+      const [isSearchOpen, setIsSearchOpen] = useState(false);
+      const [searchQuery, setSearchQuery] = useState('');
+      const [scrolled, setScrolled] = useState(false);
+      const [selectedCategory, setSelectedCategory] = useState('all');
+      const [selectedProduct, setSelectedProduct] = useState(null);
+      const [currentView, setCurrentView] = useState('home');
+      const [cartCount, setCartCount] = useState(0);
+      const [cartItems, setCartItems] = useState([]);
+      const [isCartOpen, setIsCartOpen] = useState(false);
+      const [toastMessage, setToastMessage] = useState(null);
+      const [paymentMethod, setPaymentMethod] = useState('card');
+      const searchInputRef = useRef(null);
+
+      useEffect(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, [currentView]);
+
+      useEffect(() => {
+        const handleScroll = () => setScrolled(window.scrollY > 50);
+        window.addEventListener('scroll', handleScroll);
+        return () => window.removeEventListener('scroll', handleScroll);
+      }, []);
+
+      useEffect(() => {
+        if (isSearchOpen && searchInputRef.current) searchInputRef.current.focus();
+      }, [isSearchOpen]);
+
+      const addToCart = (product, e) => {
+        if (e) e.stopPropagation();
+        setCartItems(prev => [...prev, product]);
+        setCartCount(prev => prev + 1);
+        
+        // Trigger pop-up message
+        setToastMessage(`${product.name} added to cart!`);
+        setTimeout(() => setToastMessage(null), 3000);
+      };
+
+      const removeFromCart = (index) => {
+        setCartItems(prev => {
+          const newList = [...prev];
+          newList.splice(index, 1);
+          return newList;
+        });
+        setCartCount(prev => prev - 1);
+      };
+
+      const filteredProducts = useMemo(() => {
+        let items = PRODUCTS;
+        if (selectedCategory !== 'all') {
+          items = items.filter(p => {
+            if (selectedCategory === 'Hydration') return p.category === 'Hydration' || p.id === 'face-mask' || p.id === 'hyaluronic' || p.id === 'moisturiser';
+            if (selectedCategory === 'Treatment') return p.category === 'Treatment' || p.id === 'dark-spot-corrector' || p.id === 'sun-protection' || p.id === 'under-eye' || p.id === 'retinol';
+            if (selectedCategory === 'Serums') return p.category === 'Serums' || p.id === 'vit-c' || p.id === 'lactic-acid' || p.id === 'dark-spot-corrector';
+            return p.category === selectedCategory;
+          });
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          items = items.filter(p => p.name.toLowerCase().includes(q) || p.type.toLowerCase().includes(q) || p.benefit.toLowerCase().includes(q));
+        }
+        return items;
+      }, [selectedCategory, searchQuery]);
+
+      const navigateToShop = (catId = 'all') => {
+        setSelectedCategory(catId);
+        setSearchQuery('');
+        setCurrentView('shop');
+        setIsMenuOpen(false);
+        setIsSearchOpen(false);
+      };
+
+      const Nav = () => (
+        <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled || currentView !== 'home' ? 'bg-brand-bg/90 backdrop-blur-md py-4 shadow-sm' : 'bg-transparent py-6'}`}>
+          <div className="max-w-7xl mx-auto px-6 flex justify-between items-center text-brand-text">
+            <div className="text-2xl font-serif tracking-widest font-semibold cursor-pointer" onClick={() => { setCurrentView('home'); window.scrollTo({top: 0, behavior: 'smooth'}); }}>LUMINA</div>
+            <div className="hidden md:flex space-x-10 text-xs uppercase tracking-[0.2em] font-medium opacity-80">
+              <button onClick={() => navigateToShop('all')} className={`${currentView === 'shop' ? 'text-brand-accent' : ''} hover:text-brand-accent transition-colors`}>Collections</button>
+              <button onClick={() => setCurrentView('experience')} className={`${currentView === 'experience' ? 'text-brand-accent' : ''} hover:text-brand-accent transition-colors`}>The Experience</button>
+              <a href="#footer" className="hover:text-brand-accent transition-colors">About</a>
+            </div>
+            <div className="flex items-center space-x-6">
+              <Search size={18} className="cursor-pointer hover:text-brand-accent transition-colors" onClick={() => setIsSearchOpen(!isSearchOpen)} />
+              <div className="relative cursor-pointer group" onClick={() => setIsCartOpen(true)}>
+                <ShoppingBag size={20} className="hover:text-brand-accent transition-colors" />
+                {cartCount > 0 && <span className="absolute -top-2 -right-2 bg-brand-accent text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold animate-pulse">{cartCount}</span>}
+              </div>
+              <button className="md:hidden" onClick={() => setIsMenuOpen(!isMenuOpen)}>{isMenuOpen ? <X size={24} /> : <Menu size={24} />}</button>
+            </div>
+          </div>
+          {isSearchOpen && (
+            <div className="absolute top-0 left-0 w-full h-24 bg-brand-bg/95 backdrop-blur-lg z-50 flex items-center px-6 shadow-xl animate-fade-in">
+              <div className="max-w-7xl mx-auto w-full flex items-center space-x-6">
+                <Search size={24} className="text-brand-accent" />
+                <input ref={searchInputRef} type="text" placeholder="SEARCH RADIANCE..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && navigateToShop()} className="bg-transparent border-none text-2xl font-serif text-brand-text focus:ring-0 w-full uppercase tracking-widest" />
+                <button onClick={() => setIsSearchOpen(false)}><X size={24} /></button>
+              </div>
+            </div>
+          )}
+          {isMenuOpen && (
+            <div className="md:hidden bg-brand-bg absolute top-full left-0 right-0 border-t border-brand-muted p-8 space-y-6 flex flex-col text-xs uppercase tracking-widest font-medium animate-fade-in shadow-lg">
+              <button onClick={() => navigateToShop('all')}>Collections</button>
+              <button onClick={() => { setCurrentView('experience'); setIsMenuOpen(false); }}>The Experience</button>
+              <a href="#footer" onClick={() => setIsMenuOpen(false)}>About</a>
+            </div>
+          )}
+        </nav>
+      );
+
+      const CartModal = () => (
+        <div className="fixed inset-0 z-[100] flex justify-end animate-fade-in">
+          <div className="absolute inset-0 bg-brand-text/60 backdrop-blur-sm" onClick={() => setIsCartOpen(false)}></div>
+          <div className="relative w-full max-w-md bg-brand-bg h-full shadow-2xl flex flex-col p-8 overflow-y-auto">
+            <div className="flex justify-between items-center mb-12">
+              <h2 className="text-2xl font-serif">Your Cart</h2>
+              <button onClick={() => setIsCartOpen(false)} className="hover:text-brand-accent transition-colors"><X size={24} /></button>
+            </div>
+            {cartItems.length > 0 ? (
+              <>
+                <div className="flex-grow space-y-6">
+                  {cartItems.map((item, index) => (
+                    <div key={index} className="flex space-x-4 border-b border-brand-muted pb-6 text-left">
+                      <div className="w-20 h-24 bg-brand-muted flex-shrink-0"><img src={item.unsplashUrl} className="w-full h-full object-cover" alt={item.name} /></div>
+                      <div className="flex-grow flex flex-col justify-between">
+                        <div>
+                          <h4 className="font-serif text-lg">{item.name}</h4>
+                          <p className="text-[10px] uppercase tracking-widest text-brand-accent">{item.type}</p>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-medium">R{item.price}</span>
+                          <button onClick={() => removeFromCart(index)} className="text-brand-text/40 hover:text-red-400 transition-colors"><Trash2 size={16} /></button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="pt-8 space-y-6">
+                  <div className="flex justify-between items-baseline border-t border-brand-muted pt-6"><span className="text-xs uppercase tracking-widest font-bold">Total</span><span className="text-xl font-medium">R{cartItems.reduce((acc, curr) => acc + parseFloat(curr.price.replace(',', '')), 0).toFixed(2)}</span></div>
+                  <button onClick={() => { setIsCartOpen(false); setCurrentView('checkout'); }} className="w-full bg-brand-text text-white py-5 text-xs uppercase tracking-[0.2em] font-bold hover:bg-brand-accent transition-all shadow-xl">Checkout</button>
+                </div>
+              </>
+            ) : (
+              <div className="flex-grow flex flex-col items-center justify-center text-center space-y-6">
+                <ShoppingBag size={48} className="text-brand-muted" />
+                <p className="font-serif italic text-brand-text/60">Your cart is currently empty.</p>
+                <button onClick={() => { setIsCartOpen(false); setCurrentView('shop'); }} className="text-xs uppercase tracking-widest font-bold text-brand-accent border-b border-brand-accent pb-1">Start shopping</button>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+
+      const ProductCard = ({ product, idx }) => (
+        <div className="group animate-fade-in-up" style={{ animationDelay: `${idx * 100}ms` }}>
+          <div className="relative aspect-[3/4] overflow-hidden bg-brand-muted rounded-sm mb-6 cursor-pointer" onClick={() => setSelectedProduct(product)}>
+            <img src={product.unsplashUrl} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" alt={product.name} />
+            <div className="absolute inset-0 bg-brand-text/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+              <Info size={20} className="text-brand-text" />
+            </div>
+          </div>
+          <div className="space-y-2 text-left">
+            <div className="flex justify-between items-baseline">
+              <h3 className="text-lg font-serif text-brand-text leading-tight">{product.name}</h3>
+              <span className="text-sm font-sans font-medium text-brand-text">R{product.price}</span>
+            </div>
+            <p className="text-[10px] uppercase tracking-widest text-brand-accent font-semibold">{product.type}</p>
+            <div className="flex flex-col gap-2 mt-4">
+              <button onClick={() => setSelectedProduct(product)} className="w-full border border-brand-text/10 py-3 text-[9px] uppercase tracking-widest font-bold hover:bg-brand-muted transition-all">Details</button>
+              <button onClick={(e) => addToCart(product, e)} className="w-full bg-brand-text text-white py-3 text-[9px] uppercase tracking-widest font-bold hover:bg-brand-accent transition-all flex items-center justify-center space-x-2"><ShoppingBag size={12} /><span>Add to Cart</span></button>
+            </div>
+          </div>
+        </div>
+      );
+
+      const ProductModal = () => {
+        if (!selectedProduct) return null;
+        const p = selectedProduct;
+        return (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 sm:p-12 animate-fade-in">
+            <div className="absolute inset-0 bg-brand-text/60 backdrop-blur-sm" onClick={() => setSelectedProduct(null)}></div>
+            <div className="relative bg-brand-bg w-full max-w-5xl overflow-y-auto max-h-[90vh] rounded-sm shadow-2xl flex flex-col md:flex-row">
+              <button onClick={() => setSelectedProduct(null)} className="absolute top-6 right-6 z-10 p-2 bg-brand-bg/50 backdrop-blur hover:bg-brand-accent hover:text-white transition-all rounded-full"><X size={20} /></button>
+              <div className="w-full md:w-1/2 aspect-square md:aspect-auto"><img src={p.unsplashUrl} className="w-full h-full object-cover" alt={p.name} /></div>
+              <div className="w-full md:w-1/2 p-10 sm:p-16 flex flex-col justify-center text-left">
+                <span className="text-xs uppercase tracking-[0.3em] text-brand-accent font-bold mb-4">{p.category} — {p.type}</span>
+                <h2 className="text-4xl font-serif text-brand-text mb-6">{p.name}</h2>
+                <p className="text-sm text-brand-text/70 leading-relaxed mb-10 italic">"{p.benefit}"</p>
+                <div className="space-y-8 mb-12">
+                  <div>
+                    <h4 className="text-[10px] uppercase tracking-[0.2em] font-bold text-brand-text/40 mb-3">Key Ingredients</h4>
+                    <div className="flex flex-wrap gap-2">{p.ingredients.map(ing => <span key={ing} className="bg-brand-muted/50 px-3 py-1 text-[10px] uppercase tracking-widest font-medium border border-brand-muted">{ing}</span>)}</div>
+                  </div>
+                  <div>
+                    <h4 className="text-[10px] uppercase tracking-[0.2em] font-bold text-brand-text/40 mb-3">Texture Experience</h4>
+                    <div className="flex items-center space-x-4">
+                      <div className="w-14 h-14 rounded-full overflow-hidden bg-brand-muted border border-brand-accent/20 flex items-center justify-center"><Droplets size={16} className="text-brand-accent" /></div>
+                      <p className="text-xs italic text-brand-text/60">Lightweight, fast-absorbing and clinically potent sensorial finish.</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-8 border-t border-brand-muted">
+                  <span className="text-2xl font-sans font-medium text-brand-text">R{p.price}</span>
+                  <button onClick={(e) => { addToCart(p, e); setSelectedProduct(null); }} className="bg-brand-text text-white px-10 py-4 text-xs uppercase tracking-widest font-bold hover:bg-brand-accent transition-all flex items-center space-x-3"><ShoppingBag size={16} /><span>Add to Cart</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const CheckoutView = () => (
+        <div className="pt-32 pb-48 max-w-4xl mx-auto px-6 animate-fade-in">
+          <button 
+            onClick={() => setCurrentView('home')} 
+            className="flex items-center space-x-2 text-xs uppercase tracking-widest font-bold text-brand-accent hover:text-brand-text mb-12 transition-colors"
+          >
+            <ChevronLeft size={16} />
+            <span>Back to Shopping</span>
+          </button>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-16">
+            <div className="space-y-12">
+              <div className="text-left">
+                <span className="text-[10px] uppercase tracking-[0.4em] font-bold text-brand-accent">Secure Transaction</span>
+                <h2 className="text-4xl font-serif mt-2 italic">Payment Method</h2>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <button 
+                  onClick={() => setPaymentMethod('card')}
+                  className={`p-6 border flex flex-col items-center space-y-3 transition-all ${paymentMethod === 'card' ? 'border-brand-accent bg-brand-accent/5' : 'border-brand-muted hover:border-brand-text/30'}`}
+                >
+                  <CreditCard size={24} className={paymentMethod === 'card' ? 'text-brand-accent' : 'text-brand-text/40'} />
+                  <span className="text-[10px] uppercase tracking-widest font-bold">Credit Card</span>
+                </button>
+                <button 
+                  onClick={() => setPaymentMethod('paypal')}
+                  className={`p-6 border flex flex-col items-center space-y-3 transition-all ${paymentMethod === 'paypal' ? 'border-brand-accent bg-brand-accent/5' : 'border-brand-muted hover:border-brand-text/30'}`}
+                >
+                  <Wallet size={24} className={paymentMethod === 'paypal' ? 'text-brand-accent' : 'text-brand-text/40'} />
+                  <span className="text-[10px] uppercase tracking-widest font-bold">PayPal</span>
+                </button>
+                <button 
+                  onClick={() => setPaymentMethod('apple')}
+                  className={`p-6 border flex flex-col items-center space-y-3 transition-all ${paymentMethod === 'apple' ? 'border-brand-accent bg-brand-accent/5' : 'border-brand-muted hover:border-brand-text/30'}`}
+                >
+                  <ShoppingBag size={24} className={paymentMethod === 'apple' ? 'text-brand-accent' : 'text-brand-text/40'} />
+                  <span className="text-[10px] uppercase tracking-widest font-bold">Apple Pay</span>
+                </button>
+                <button 
+                  onClick={() => setPaymentMethod('google')}
+                  className={`p-6 border flex flex-col items-center space-y-3 transition-all ${paymentMethod === 'google' ? 'border-brand-accent bg-brand-accent/5' : 'border-brand-muted hover:border-brand-text/30'}`}
+                >
+                  <Landmark size={24} className={paymentMethod === 'google' ? 'text-brand-accent' : 'text-brand-text/40'} />
+                  <span className="text-[10px] uppercase tracking-widest font-bold">Google Pay</span>
+                </button>
+              </div>
+
+              {paymentMethod === 'card' && (
+                <div className="space-y-6 animate-fade-in text-left">
+                  <h3 className="text-xs uppercase tracking-widest font-bold border-b border-brand-muted pb-4">Add Card Details</h3>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-[9px] uppercase tracking-widest font-bold text-brand-text/50">Cardholder Name</label>
+                      <input type="text" className="w-full bg-transparent border-b border-brand-muted py-3 focus:outline-none focus:border-brand-accent transition-colors" placeholder="NAME ON CARD" />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[9px] uppercase tracking-widest font-bold text-brand-text/50">Card Number</label>
+                      <div className="relative">
+                        <input type="text" className="w-full bg-transparent border-b border-brand-muted py-3 focus:outline-none focus:border-brand-accent transition-colors" placeholder="0000 0000 0000 0000" />
+                        <CreditCard className="absolute right-0 top-3 text-brand-text/20" size={18} />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-8">
+                      <div className="space-y-2">
+                        <label className="text-[9px] uppercase tracking-widest font-bold text-brand-text/50">Expiry Date</label>
+                        <input type="text" className="w-full bg-transparent border-b border-brand-muted py-3 focus:outline-none focus:border-brand-accent transition-colors" placeholder="MM / YY" />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-[9px] uppercase tracking-widest font-bold text-brand-text/50">CVV</label>
+                        <input type="text" className="w-full bg-transparent border-b border-brand-muted py-3 focus:outline-none focus:border-brand-accent transition-colors" placeholder="000" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {paymentMethod !== 'card' && (
+                <div className="p-12 border border-dashed border-brand-muted text-center animate-fade-in">
+                  <p className="text-sm italic text-brand-text/60">You will be redirected to complete your purchase via {paymentMethod === 'paypal' ? 'PayPal' : paymentMethod === 'apple' ? 'Apple Pay' : 'Google Pay'}.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white p-10 shadow-sm space-y-10 text-left">
+              <h3 className="text-xl font-serif italic border-b border-brand-muted pb-6">Order Summary</h3>
+              <div className="max-h-64 overflow-y-auto space-y-6 pr-4 custom-scrollbar">
+                {cartItems.map((item, idx) => (
+                  <div key={idx} className="flex justify-between items-center text-sm">
+                    <div className="flex items-center space-x-4">
+                      <div className="w-12 h-14 bg-brand-muted"><img src={item.unsplashUrl} className="w-full h-full object-cover" /></div>
+                      <div>
+                        <p className="font-serif">{item.name}</p>
+                        <p className="text-[9px] uppercase tracking-widest text-brand-text/40">{item.type}</p>
+                      </div>
+                    </div>
+                    <span className="font-medium">R{item.price}</span>
+                  </div>
+                ))}
+              </div>
+              
+              <div className="pt-6 border-t border-brand-muted space-y-3">
+                <div className="flex justify-between text-xs uppercase tracking-widest opacity-40">
+                  <span>Subtotal</span>
+                  <span>R{cartItems.reduce((acc, curr) => acc + parseFloat(curr.price.replace(',', '')), 0).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-xs uppercase tracking-widest opacity-40">
+                  <span>Shipping</span>
+                  <span>R0.00</span>
+                </div>
+                <div className="flex justify-between items-baseline pt-4">
+                  <span className="text-xs uppercase tracking-widest font-bold">Total</span>
+                  <span className="text-2xl font-serif text-brand-accent">
+                    R{cartItems.reduce((acc, curr) => acc + parseFloat(curr.price.replace(',', '')), 0).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+              
+              <button className="w-full bg-brand-text text-white py-6 text-[10px] uppercase tracking-[0.3em] font-bold hover:bg-brand-accent transition-all shadow-xl mt-6">
+                Confirm & Complete Purchase
+              </button>
+              
+              <div className="flex items-center justify-center space-x-2 text-[10px] uppercase tracking-widest text-brand-text/30">
+                <Zap size={12} />
+                <span>Encrypted Secure Checkout</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+
+      const ExperienceView = () => (
+        <div className="pt-24 pb-32 max-w-7xl mx-auto px-6 space-y-32">
+          <div className="flex items-center justify-between mb-24">
+            <button onClick={() => setCurrentView('home')} className="flex items-center space-x-2 text-xs uppercase tracking-widest font-bold text-brand-accent hover:text-brand-text"><ChevronLeft size={16} /><span>Back to Home</span></button>
+            <h2 className="text-5xl md:text-7xl font-serif text-brand-text italic">The Lumina Experience</h2>
+            <div className="w-24 hidden md:block"></div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
+            <div className="aspect-[4/5] overflow-hidden rounded-sm shadow-2xl relative group"><img src={EXPERIENCE_CLEAN_FACE_IMAGE} className="w-full h-full object-cover transition-transform duration-[2s] group-hover:scale-110" alt="Step 1" /></div>
+            <div className="space-y-8 max-w-lg text-left">
+              <span className="text-[10px] uppercase tracking-[0.4em] font-bold text-brand-accent">Step 01: The Foundation</span>
+              <h3 className="text-4xl md:text-6xl font-serif leading-tight">Soft, Clear, <br/><span className="italic">Fundamentally Smooth</span></h3>
+              <p className="text-lg text-brand-text/70 italic leading-relaxed">True radiance begins with a perfect canvas. Experience a transformative cleanse that leaves your skin feeling remarkably soft and velvety.</p>
+              <div className="flex items-center space-x-3 text-brand-accent pt-4 border-t border-brand-muted"><CheckCircle2 size={20} /><span className="text-xs uppercase tracking-widest font-bold">Dermatologically Refined</span></div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
+            <div className="order-2 md:order-1 space-y-8 max-w-lg text-left">
+              <span className="text-[10px] uppercase tracking-[0.4em] font-bold text-brand-accent">Step 02: The Activation</span>
+              <h3 className="text-4xl md:text-6xl font-serif leading-tight">Elevated <br/><span className="italic">Self-Care</span></h3>
+              <p className="text-lg text-brand-text/70 italic leading-relaxed">The moment of application is more than just skincare—it's a blissful ritual of rejuvenation.</p>
+              <div className="flex items-center space-x-3 text-brand-accent pt-4 border-t border-brand-muted"><Sparkles size={20} /><span className="text-xs uppercase tracking-widest font-bold">Potency Meets Pleasure</span></div>
+            </div>
+            <div className="order-1 md:order-2 aspect-[4/5] overflow-hidden rounded-sm shadow-2xl relative group"><img src={EXPERIENCE_WOMAN_IMAGE} className="w-full h-full object-cover transition-transform duration-[2s] group-hover:scale-110" alt="Step 2" /></div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
+            <div className="aspect-[4/3] overflow-hidden rounded-sm shadow-2xl"><img src="https://m.media-amazon.com/images/S/aplus-media-library-service-media/4968c6d0-91fe-44dc-b05c-073101fd47bf.__CR0,0,970,600_PT0_SX970_V1___.jpg" className="w-full h-full object-cover" alt="Step 3" /></div>
+            <div className="space-y-8 max-w-lg text-left">
+              <span className="text-[10px] uppercase tracking-[0.4em] font-bold text-brand-accent">Step 03: The Correction</span>
+              <h3 className="text-4xl md:text-6xl font-serif leading-tight">Reveal a <br/><span className="italic">Flawless Glow</span></h3>
+              <p className="text-lg text-brand-text/70 italic leading-relaxed">Advanced targeted therapy for hyperpigmentation and persistent dark marks.</p>
+              <div className="flex items-center space-x-3 text-brand-accent pt-4 border-t border-brand-muted"><Zap size={20} /><span className="text-xs uppercase tracking-widest font-bold">Clinical Tone Correction</span></div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
+            <div className="order-2 md:order-1 space-y-8 max-w-lg text-left">
+              <span className="text-[10px] uppercase tracking-[0.4em] font-bold text-brand-accent">Step 04: The Awakening</span>
+              <h3 className="text-4xl md:text-6xl font-serif leading-tight">Awaken <br/><span className="italic">Tired Eyes</span></h3>
+              <p className="text-lg text-brand-text/70 italic leading-relaxed">Erase puffiness and banish dark circles with our caffeine-charged awakening cream.</p>
+              <div className="flex items-center space-x-3 text-brand-accent pt-4 border-t border-brand-muted"><Eye size={20} /><span className="text-xs uppercase tracking-widest font-bold">Deep Depuffing Technology</span></div>
+            </div>
+            <div className="order-1 md:order-2 aspect-[4/3] overflow-hidden rounded-sm shadow-2xl"><img src="https://images.squarespace-cdn.com/content/587bf7ef4402438507f339ba/1519836343589-OLQGV6FJPDETBZ9KJTQU/better+than+eye+surg-feature.jpg?content-type=image%2Fjpeg" className="w-full h-full object-cover" alt="Step 4" /></div>
+          </div>
+        </div>
+      );
+
+      const HomeView = () => (
+        <>
+          <section className="relative h-screen flex items-center justify-center overflow-hidden">
+            <div className="absolute inset-0 z-0"><img src={HERO_UNSPLASH} className="w-full h-full object-cover animate-slide-in-hero" alt="Hero" /><div className="absolute inset-0 bg-brand-bg/20"></div></div>
+            <div className="relative z-10 text-center px-6 max-w-4xl">
+              <h1 className="text-5xl md:text-8xl font-serif text-brand-text mb-8 leading-tight animate-fade-in-up">The Science of <br /><span className="italic">Radiance</span></h1>
+              <p className="text-lg md:text-xl text-brand-text/80 mb-10 max-w-2xl mx-auto font-light leading-relaxed animate-fade-in-up delay-200">Discover our meticulously crafted botanical formulations designed for unparalleled glow and clinical efficacy.</p>
+              <div className="flex justify-center animate-fade-in-up delay-400"><button onClick={() => navigateToShop('all')} className="bg-brand-accent text-white px-12 py-5 text-sm uppercase tracking-widest font-bold hover:bg-brand-text transition-all shadow-lg">Shop Now</button></div>
+            </div>
+          </section>
+          <section className="py-32 bg-brand-bg px-6 text-center">
+            <div className="max-w-4xl mx-auto space-y-8">
+              <span className="text-xs uppercase tracking-[0.3em] text-brand-accent font-bold">The Lumina Philosophy</span>
+              <h2 className="text-4xl md:text-5xl font-serif italic leading-tight">Clean Efficacy. Timeless Glow.</h2>
+              <p className="text-lg text-brand-text/70 leading-relaxed font-light">We believe that skincare is a surgical intersection of nature's potent botanicals and modern laboratory precision. Each Lumina bottle contains a promise: clinical results with a sensorial, luxury touch.</p>
+            </div>
+          </section>
+          <section className="py-24 bg-brand-bg border-y border-brand-muted overflow-hidden">
+            <div className="max-w-7xl mx-auto px-6 mb-12 text-center"><span className="text-xs uppercase tracking-[0.4em] text-brand-accent font-bold">Shop by Need</span><h2 className="text-3xl md:text-5xl font-serif mt-4 italic">Our Collections</h2></div>
+            <div className="flex overflow-hidden relative">
+              <div className="flex space-x-8 animate-marquee whitespace-nowrap min-w-max">
+                {[...CATEGORIES, ...CATEGORIES, ...CATEGORIES, ...CATEGORIES].map((cat, idx) => (
+                  <button key={idx} onClick={() => navigateToShop(cat.id)} className="group relative w-80 h-96 overflow-hidden rounded-sm bg-brand-muted flex items-center justify-center flex-shrink-0">
+                    <img src={cat.image} className="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-transform duration-1000 group-hover:scale-110" alt={cat.name} />
+                    <div className="absolute inset-0 bg-brand-text/20"></div>
+                    <div className="relative z-10 text-white"><h3 className="text-3xl font-serif uppercase tracking-widest">{cat.name}</h3></div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+          <section className="py-24 bg-brand-bg px-6 text-center">
+            <div className="max-w-7xl mx-auto">
+              <div className="mb-16 space-y-4"><span className="text-xs uppercase tracking-[0.4em] text-brand-accent font-bold">Botanical Formulations</span><h2 className="text-3xl md:text-5xl font-serif italic leading-tight">Clinical Foundations</h2></div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                {PRODUCTS.slice(0, 8).map((p, idx) => <ProductCard key={p.id} product={p} idx={idx} />)}
+              </div>
+              <button onClick={() => navigateToShop('all')} className="mt-16 inline-flex items-center space-x-4 border border-brand-text/20 px-10 py-4 text-xs uppercase tracking-widest font-bold hover:bg-brand-text hover:text-white transition-all"><span>Explore full catalog</span><ArrowRight size={16} /></button>
+            </div>
+          </section>
+          <section className="py-32 bg-white text-left px-6">
+            <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
+              <div className="space-y-8 order-2 md:order-1">
+                <span className="text-xs uppercase tracking-[0.4em] text-brand-accent font-bold">Sensorial Science</span>
+                <h2 className="text-4xl md:text-5xl font-serif text-brand-text italic leading-tight">A Velvety Encounter</h2>
+                <p className="text-lg font-light text-brand-text/60 italic leading-relaxed">Our proprietary Silk-Matrix technology ensures that every drop of Lumina feels as luxurious as it is effective. Experience weightless absorption and a transformative, velvety finish.</p>
+                <button onClick={() => setCurrentView('texture')} className="flex items-center space-x-2 text-xs uppercase tracking-widest font-bold text-brand-accent hover:text-brand-text transition-colors border-b border-brand-accent pb-1"><span>Discover the texture</span><ArrowRight size={14} /></button>
+              </div>
+              <div className="aspect-video overflow-hidden rounded-sm shadow-2xl relative order-1 md:order-2"><img src={TEXTURE_UNSPLASH} className="w-full h-full object-cover" alt="Sensorial Texture" /></div>
+            </div>
+          </section>
+          <section className="py-32 bg-[#F2F0EB] text-left px-6">
+            <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
+              <div className="aspect-[4/5] overflow-hidden rounded-sm shadow-3xl"><img src={BUNDLE_IMAGE} className="w-full h-full object-cover" alt="Rituals" /></div>
+              <div className="space-y-10">
+                <span className="text-xs uppercase tracking-[0.4em] text-brand-accent font-bold">Optimized Results</span>
+                <h2 className="text-4xl md:text-7xl font-serif italic leading-tight">Complete Systems for <br/>Perfected Skin</h2>
+                <p className="text-lg text-brand-text/70 leading-relaxed font-light italic">Unlock your skin's true potential with clinical synergy. Our curated bundles are designed to work in harmony, delivering surgical precision to your daily routine.</p>
+                <button onClick={() => setCurrentView('rituals')} className="bg-brand-text text-white px-12 py-5 text-sm uppercase tracking-[0.2em] font-bold hover:bg-brand-accent transition-all shadow-xl"><span>View Ritual Sets</span></button>
+              </div>
+            </div>
+          </section>
+          <section className="py-32 bg-brand-bg overflow-hidden text-center">
+            <div className="max-w-7xl mx-auto px-6 mb-20"><span className="text-xs uppercase tracking-[0.4em] text-brand-accent font-bold mb-4 block">Trusted Results</span><h2 className="text-4xl md:text-5xl font-serif italic">Voices of Radiance</h2></div>
+            <div className="flex overflow-hidden relative">
+              <div className="flex space-x-8 animate-marquee-reverse whitespace-nowrap min-w-max pb-4">
+                {[...TESTIMONIALS, ...TESTIMONIALS, ...TESTIMONIALS, ...TESTIMONIALS].map((t, idx) => (
+                  <div key={idx} className="flex-shrink-0 w-[400px] bg-white p-12 rounded-sm shadow-sm space-y-6 relative whitespace-normal text-left">
+                    <Quote className="absolute top-8 left-8 text-brand-accent/10" size={40} />
+                    <div className="flex space-x-1 text-brand-accent">{[1,2,3,4,5].map(s => <Star key={s} size={12} fill="currentColor" />)}</div>
+                    <p className="text-lg italic font-light leading-relaxed text-brand-text/80">"{t.text}"</p>
+                    <div className="flex items-center space-x-4 pt-4"><img src={t.avatar} className="w-10 h-10 rounded-full object-cover grayscale" alt={t.name} /><span className="text-xs font-bold uppercase tracking-widest">{t.name}</span></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+          <section className="py-20 bg-white overflow-hidden border-t border-brand-muted">
+            <div className="flex overflow-hidden relative">
+              <div className="flex space-x-4 animate-marquee whitespace-nowrap min-w-max">
+                {[...GALLERY_IMAGES, ...GALLERY_IMAGES, ...GALLERY_IMAGES, ...GALLERY_IMAGES].map((img, idx) => (
+                  <div key={idx} className="flex-shrink-0 w-64 h-96 overflow-hidden rounded-sm shadow-md"><img src={img} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-1000" alt="Gallery" /></div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </>
+      );
+
+      const ShopView = () => (
+        <div className="animate-fade-in pt-24 pb-32">
+          <div className="max-w-7xl mx-auto px-6 mb-16 flex items-center justify-between">
+            <button onClick={() => { setCurrentView('home'); setSearchQuery(''); }} className="flex items-center space-x-2 text-xs uppercase tracking-widest font-bold text-brand-accent hover:text-brand-text transition-colors"><ChevronLeft size={16} /><span>Back to Home</span></button>
+          </div>
+          <div className="max-w-7xl mx-auto px-6">
+            <div className="text-center mb-16 space-y-4">
+              <span className="text-xs uppercase tracking-[0.4em] text-brand-accent font-bold">{searchQuery ? `RESULTS FOR "${searchQuery}"` : 'The Complete Catalog'}</span>
+              <h2 className="text-5xl md:text-7xl font-serif text-brand-text italic leading-tight">{searchQuery ? 'Search Discovery' : 'Clinical Foundations'}</h2>
+            </div>
+            {filteredProducts.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-16 mb-32">
+                {filteredProducts.map((product, idx) => <ProductCard key={product.id} product={product} idx={idx} />)}
+              </div>
+            ) : (
+              <div className="text-center py-32 space-y-6">
+                 <Droplets size={48} className="mx-auto text-brand-accent opacity-20" />
+                 <p className="text-xl font-serif italic text-brand-text/60">No matching results.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+
+      return (
+        <div className="bg-brand-bg font-sans selection:bg-brand-accent/30 overflow-x-hidden min-h-screen flex flex-col">
+          {/* Pop-up Toast Message */}
+          {toastMessage && (
+            <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[110] animate-fade-in">
+              <div className="bg-brand-text text-white px-8 py-4 rounded-full shadow-2xl flex items-center space-x-3 border border-brand-accent/30">
+                <CheckCircle2 size={18} className="text-brand-accent" />
+                <span className="text-xs uppercase tracking-widest font-bold">{toastMessage}</span>
+              </div>
+            </div>
+          )}
+          <Nav />
+          {isCartOpen && <CartModal />}
+          <ProductModal />
+          <main className="flex-grow">
+            {currentView === 'home' && <HomeView />}
+            {currentView === 'shop' && <ShopView />}
+            {currentView === 'experience' && <ExperienceView />}
+            {currentView === 'rituals' && (
+              <div className="animate-fade-in pt-24 pb-32 max-w-7xl mx-auto px-6 text-center">
+                <button onClick={() => setCurrentView('home')} className="flex items-center space-x-2 text-xs uppercase tracking-widest font-bold text-brand-accent mb-12"><ChevronLeft size={16} /><span>Back to Home</span></button>
+                <div className="text-center mb-16 space-y-4"><span className="text-xs uppercase tracking-[0.4em] text-brand-accent font-bold">Synergistic Sets</span><h2 className="text-5xl md:text-7xl font-serif text-brand-text italic leading-tight">Ritual Packages</h2></div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-16">
+                  {RITUAL_PACKAGES.map((pkg, idx) => (
+                    <div key={pkg.id} className="animate-fade-in-up" style={{ animationDelay: `${idx * 150}ms` }}>
+                      <div className="aspect-[4/5] overflow-hidden rounded-sm mb-8 shadow-lg"><img src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" /></div>
+                      <div className="space-y-4">
+                        <h3 className="text-2xl font-serif text-brand-text">{pkg.name}</h3>
+                        <p className="text-sm text-brand-text/70 italic">{pkg.description}</p>
+                        <span className="block text-lg font-medium text-brand-accent">R{pkg.price}</span>
+                        <button onClick={(e) => addToCart({
+                          id: pkg.id,
+                          name: pkg.name,
+                          type: 'Ritual Set',
+                          benefit: pkg.description,
+                          ingredients: [],
+                          category: 'Rituals',
+                          unsplashUrl: pkg.image,
+                          price: pkg.price
+                        }, e)} className="bg-brand-text text-white px-8 py-4 text-xs uppercase tracking-widest font-bold hover:bg-brand-accent transition-all shadow-lg">Add to Cart</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {currentView === 'texture' && (
+              <div className="animate-fade-in bg-white pt-24 pb-32 max-w-7xl mx-auto px-6 space-y-32 text-center">
+                <button onClick={() => setCurrentView('home')} className="flex items-center space-x-2 text-xs uppercase tracking-widest font-bold text-brand-accent mb-12"><ChevronLeft size={16} /><span>Back to Home</span></button>
+                <div className="space-y-8 max-w-3xl mx-auto">
+                  <span className="text-xs uppercase tracking-[0.4em] text-brand-accent font-bold">Sensorial Science</span>
+                  <h2 className="text-5xl font-serif text-brand-text italic leading-tight">A Velvety Encounter</h2>
+                  <p className="text-lg font-light text-brand-text/60 italic leading-relaxed">Our proprietary Silk-Matrix technology ensures that every drop of Lumina feels as luxurious as it is effective. Experience weightless absorption and a transformative, velvety finish.</p>
+                </div>
+                <div className="aspect-video overflow-hidden rounded-sm shadow-2xl max-w-5xl mx-auto"><img src={TEXTURE_UNSPLASH} className="w-full h-full object-cover" alt="Texture Swatch" /></div>
+              </div>
+            )}
+            {currentView === 'checkout' && <CheckoutView />}
+          </main>
+          <footer id="footer" className="bg-brand-text text-brand-bg pt-32 pb-16">
+            <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-20 pb-24 border-b border-white/10 text-left">
+              <div className="space-y-8"><h2 className="text-4xl font-serif italic">The Radiance Community</h2><div className="flex flex-col sm:flex-row gap-4"><input type="email" placeholder="EMAIL ADDRESS" className="bg-transparent border-b border-white/20 py-4 px-2 flex-grow focus:outline-none focus:border-brand-accent transition-colors uppercase tracking-widest text-xs" /><button className="bg-brand-accent text-white px-10 py-4 text-xs uppercase font-bold tracking-widest hover:bg-white hover:text-brand-text transition-all">Sign Up</button></div></div>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-12 text-xs uppercase tracking-[0.3em] font-medium">
+                <div className="space-y-6">
+                  <h5 className="text-brand-accent font-bold">Shop</h5>
+                  <ul className="space-y-4 text-brand-bg/50">
+                    <li className="cursor-pointer hover:text-brand-bg transition-colors" onClick={() => navigateToShop('Serums')}>Serums</li>
+                    <li className="cursor-pointer hover:text-brand-bg transition-colors" onClick={() => navigateToShop('Hydration')}>Hydration</li>
+                    <li className="cursor-pointer hover:text-brand-bg transition-colors" onClick={() => navigateToShop('Treatment')}>Treatment</li>
+                  </ul>
+                </div>
+                <div className="space-y-6">
+                  <h5 className="text-brand-accent font-bold">Connect</h5>
+                  <div className="flex space-x-6">
+                    <Instagram size={20} className="hover:text-brand-accent transition-colors cursor-pointer" />
+                    <Facebook size={20} className="hover:text-brand-accent transition-colors cursor-pointer" />
+                    <Twitter size={20} className="hover:text-brand-accent transition-colors cursor-pointer" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="pt-16 text-center text-[10px] tracking-[0.4em] uppercase text-brand-bg/30 font-bold">
+              <p>&copy; {new Date().getFullYear()} LUMINA SKINCARE. ALL RIGHTS RESERVED.</p>
+              <p className="mt-4 tracking-[0.2em] font-medium text-brand-bg/40">Developed by <span className="text-brand-accent">Code&Canvas Digital Solutions</span></p>
+            </div>
+          </footer>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
